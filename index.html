@@ -3,93 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>打卡定位測試</title>
+<title>燕巢區農會打卡</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; margin: 0 auto; max-width: 420px; padding: 24px 16px; text-align: center; }
-  h1 { font-size: 20px; }
-  #dist { font-size: 56px; font-weight: 700; margin: 16px 0 0; }
-  #verdict { font-size: 22px; font-weight: 700; min-height: 30px; }
-  .ok { color: #16833a; }
-  .no { color: #d12f2f; }
-  p, li { font-size: 15px; line-height: 1.6; }
-  input, button { font: inherit; font-size: 17px; width: 100%; box-sizing: border-box; padding: 12px; margin-top: 10px; border-radius: 8px; border: 1px solid #999; }
-  button.main { background: #06803a; color: #fff; border: none; font-weight: 700; }
-  ul { text-align: left; padding-left: 20px; }
+:root{color-scheme:light dark}
+body{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;max-width:420px;margin:0 auto;padding:20px 16px;text-align:center}
+#time{font-size:52px;font-weight:700;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{font:inherit;font-size:20px;font-weight:700;padding:22px 0;border:0;border-radius:12px;background:#1e78d7;color:#fff}
+button.out{background:#52657a}
+button:disabled{opacity:.45}
+#msg{font-size:20px;font-weight:700;min-height:56px;margin:14px 0}
+input{font:inherit;font-size:18px;width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px}
+ul{list-style:none;padding:0;text-align:left;line-height:2}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<h1>打卡定位測試</h1>
-<div id="dist">--</div>
-<div id="verdict"></div>
-<p id="info">按下方按鈕開始定位</p>
-<input id="place" placeholder="目前位置（例如：本部二樓）">
-<button class="main" id="btn" onclick="locate()">取得目前位置</button>
-<button onclick="copyLog()">複製測試紀錄</button>
-<ul id="log"></ul>
-
+<div id="who">載入中…</div>
+<div id="time"></div>
+<div id="msg"></div>
+<div id="bind" hidden>
+  <input id="empNo" placeholder="員工編號">
+  <input id="code" inputmode="numeric" placeholder="綁定碼（向人事索取）">
+  <button style="width:100%" onclick="bind()">綁定</button>
+</div>
+<div id="main" hidden>
+  <div class="grid">
+    <button onclick="punch('上班')">上班</button>
+    <button onclick="punch('下班')">下班</button>
+    <button class="out" onclick="punch('外出')">外出</button>
+    <button class="out" onclick="punch('返回')">返回</button>
+  </div>
+  <ul id="list"></ul>
+</div>
 <script>
-// ===== 設定區 =====
-const LIFF_ID = '';   // 申請到 LIFF ID 後貼在引號內
-const OFFICES = [     // 各辦公室座標，可自行新增
-  { name: 'HQ', lat: 22.793000, lng: 120.363000, radius: 30 }
-];
-// ==================
-
+const LIFF_ID = '2013460429-1M2f2h32';
+const API_URL = '請貼上 Apps Script 的 /exec 網址';
 const $ = id => document.getElementById(id);
-const records = [];
+setInterval(() => $('time').textContent = new Date().toLocaleTimeString('zh-TW', {hour12:false}), 500);
 
-if (LIFF_ID) {
-  liff.init({ liffId: LIFF_ID }).catch(e => $('info').textContent = 'LINE 啟動失敗：' + e.message);
+const busy = on => document.querySelectorAll('button').forEach(b => b.disabled = on);
+
+async function api(data) {
+  data.idToken = liff.getIDToken();
+  const r = await fetch(API_URL, {method:'POST', body:JSON.stringify(data)});
+  return r.json();
 }
 
-function meters(a, b, c, d) {
-  const r = x => x * Math.PI / 180;
-  const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+function render(r) {
+  if (r.error) $('msg').textContent = r.error;
+  if (r.needBind) { $('who').textContent = '首次使用請綁定'; $('bind').hidden = false; }
+  if (!r.name) return;
+  $('who').textContent = r.name + '（' + r.empNo + '）';
+  $('bind').hidden = true;
+  $('main').hidden = false;
+  $('list').replaceChildren(...r.today.map(t => {
+    const li = document.createElement('li');
+    li.textContent = t;
+    return li;
+  }));
 }
 
-function locate() {
-  if (!navigator.geolocation) { $('info').textContent = '這支手機或瀏覽器不支援定位'; return; }
-  $('btn').disabled = true;
-  $('info').textContent = '定位中…';
-  navigator.geolocation.getCurrentPosition(show, fail,
-    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+async function run(data) {
+  busy(true);
+  try { const r = await api(data); render(r); return r; }
+  catch (e) { $('msg').textContent = '連線失敗，請先確認是否已打卡再重試'; }
+  finally { busy(false); }
 }
 
-function show(pos) {
-  const { latitude, longitude, accuracy } = pos.coords;
-  const near = OFFICES
-    .map(o => ({ ...o, m: meters(latitude, longitude, o.lat, o.lng) }))
-    .sort((a, b) => (a.m - a.radius) - (b.m - b.radius))[0];
-  const inside = near.m <= near.radius;
-
-  $('dist').textContent = Math.round(near.m) + ' 公尺';
-  $('verdict').textContent = inside ? '範圍內' : '範圍外';
-  $('verdict').className = inside ? 'ok' : 'no';
-  $('info').textContent = `最近：${near.name}，座標 ${latitude.toFixed(6)}, ${longitude.toFixed(6)}，誤差約 ${Math.round(accuracy)} 公尺`;
-
-  const line = `${new Date().toLocaleTimeString('zh-TW')} ${$('place').value || '未填位置'}：距${near.name} ${Math.round(near.m)}m，誤差 ${Math.round(accuracy)}m，${inside ? '範圍內' : '範圍外'}，${latitude.toFixed(6)},${longitude.toFixed(6)}`;
-  records.push(line);
-  const li = document.createElement('li');
-  li.textContent = line;
-  $('log').prepend(li);
-  $('btn').disabled = false;
+function bind() {
+  $('msg').textContent = '';
+  run({action:'bind', empNo:$('empNo').value.trim(), code:$('code').value.trim()});
 }
 
-function fail(err) {
-  const why = { 1: '定位權限被拒絕，請到手機設定允許 LINE 使用位置', 2: '抓不到位置，請開啟手機定位後再試', 3: '定位逾時，請靠近窗邊再試' };
-  $('info').textContent = why[err.code] || err.message;
-  $('btn').disabled = false;
+function punch(type) {
+  busy(true);
+  $('msg').textContent = '定位中…';
+  navigator.geolocation.getCurrentPosition(async p => {
+    $('msg').textContent = '打卡中…';
+    const r = await run({action:'punch', type, lat:p.coords.latitude, lng:p.coords.longitude});
+    if (r && r.ok) $('msg').textContent = r.ok;
+  }, () => {
+    busy(false);
+    $('msg').textContent = '無法定位，請開啟手機定位並允許 LINE 使用';
+  }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
 }
 
-function copyLog() {
-  const text = navigator.userAgent + '\n' + records.join('\n');
-  navigator.clipboard.writeText(text)
-    .then(() => $('info').textContent = '已複製，可以貼到 LINE 傳送')
-    .catch(() => $('info').textContent = '無法複製，請直接截圖');
-}
+liff.init({liffId:LIFF_ID}).then(() => {
+  if (!liff.isLoggedIn()) return liff.login();
+  run({action:'status'});
+}).catch(e => $('msg').textContent = 'LINE 啟動失敗：' + e.message);
 </script>
 </body>
 </html>
