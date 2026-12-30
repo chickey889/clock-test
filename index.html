@@ -41,7 +41,9 @@ ul{list-style:none;padding:0;text-align:left;line-height:2}
 const LIFF_ID = '2013460429-1M2f2h32';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxlolnusWDORCc-jdtDE6o-W5lprYJKv2kVaEsSE8tsnO0kK0pJ_W5ASugpJiz-8k_W/exec';
 const $ = id => document.getElementById(id);
-setInterval(() => $('time').textContent = new Date().toLocaleTimeString('zh-TW', {hour12:false}), 500);
+const tick = () => $('time').textContent = new Date().toLocaleTimeString('zh-TW', {hour12:false});
+tick();
+setInterval(tick, 500);
 
 const busy = on => document.querySelectorAll('button').forEach(b => b.disabled = on);
 
@@ -58,7 +60,7 @@ function render(r) {
   $('who').textContent = r.name + '（' + r.empNo + '）';
   $('bind').hidden = true;
   $('main').hidden = false;
-  $('list').replaceChildren(...r.today.map(t => {
+  $('list').replaceChildren(...(r.today || []).map(t => {
     const li = document.createElement('li');
     li.textContent = t;
     return li;
@@ -82,7 +84,7 @@ function punch(type) {
   $('msg').textContent = '定位中…';
   navigator.geolocation.getCurrentPosition(async p => {
     $('msg').textContent = '打卡中…';
-    const r = await run({action:'punch', type, lat:p.coords.latitude, lng:p.coords.longitude});
+    const r = await run({action:'punch', type, lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy});
     if (r && r.ok) $('msg').textContent = r.ok;
   }, () => {
     busy(false);
