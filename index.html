@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>燕巢區農會打卡</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{color-scheme:light dark}
 body{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;max-width:420px;margin:0 auto;padding:20px 16px;text-align:center}
@@ -17,6 +19,7 @@ button:disabled{opacity:.45}
 input{font:inherit;font-size:18px;width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px}
 ul{list-style:none;padding:0;text-align:left;line-height:2}
 [hidden]{display:none!important}
+#map{height:300px;border-radius:12px;margin:12px 0;z-index:0}
 </style>
 </head>
 <body>
@@ -24,6 +27,7 @@ ul{list-style:none;padding:0;text-align:left;line-height:2}
 <div id="time"></div>
 <div id="msg"></div>
 <div id="pos" style="font-size:15px;color:#52657a;line-height:1.7"></div>
+<div id="map" hidden></div>
 <div id="bind" hidden>
   <input id="empNo" placeholder="員工編號">
   <input id="code" inputmode="numeric" placeholder="綁定碼（向人事索取）">
@@ -54,7 +58,36 @@ async function api(data) {
   return r.json();
 }
 
+let offices = [], map, meMarker, meCircle, officeDrawn = false;
+function drawOffices() {
+  if (!map || officeDrawn || !offices.length) return;
+  officeDrawn = true;
+  offices.forEach(o => {
+    L.circle([o.lat, o.lng], {radius:o.radius, color:'#1e78d7', weight:2, fillOpacity:.12})
+      .addTo(map).bindTooltip(o.name + '（半徑 ' + o.radius + ' 公尺）');
+    L.marker([o.lat, o.lng]).addTo(map).bindTooltip(o.name);
+  });
+}
+function drawMe(c) {
+  if (typeof L === 'undefined') return;
+  $('map').hidden = false;
+  if (!map) {
+    map = L.map('map').setView([c.latitude, c.longitude], 17);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {attribution:'© OpenStreetMap'}).addTo(map);
+  }
+  if (meMarker) { meMarker.setLatLng([c.latitude, c.longitude]); meCircle.setLatLng([c.latitude, c.longitude]).setRadius(c.accuracy); }
+  else {
+    meMarker = L.marker([c.latitude, c.longitude]).addTo(map).bindTooltip('你目前的位置');
+    meCircle = L.circle([c.latitude, c.longitude],
+      {radius:c.accuracy, color:'#d73a1e', weight:1, fillOpacity:.15}).addTo(map);
+  }
+  map.setView([c.latitude, c.longitude], Math.max(map.getZoom(), 16));
+  drawOffices();
+}
+
 function render(r) {
+  if (r.offices) { offices = r.offices; drawOffices(); }
   if (r.error) $('msg').textContent = r.error;
   if (r.needBind) { $('who').textContent = '首次使用請綁定'; $('bind').hidden = false; }
   if (!r.name) return;
@@ -84,6 +117,7 @@ function showPos() {
   $('pos').textContent = '定位中…';
   navigator.geolocation.getCurrentPosition(p => {
     const c = p.coords;
+    drawMe(c);
     $('pos').innerHTML = '目前位置：' + c.latitude.toFixed(6) + ', ' + c.longitude.toFixed(6)
       + '<br>定位精度：約 ' + Math.round(c.accuracy) + ' 公尺'
       + (c.accuracy > 100 ? '（精度不足，請到戶外或窗邊）' : '')
