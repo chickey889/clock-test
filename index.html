@@ -23,6 +23,7 @@ ul{list-style:none;padding:0;text-align:left;line-height:2}
 <div id="who">載入中…</div>
 <div id="time"></div>
 <div id="msg"></div>
+<div id="pos" style="font-size:15px;color:#52657a;line-height:1.7"></div>
 <div id="bind" hidden>
   <input id="empNo" placeholder="員工編號">
   <input id="code" inputmode="numeric" placeholder="綁定碼（向人事索取）">
@@ -79,6 +80,21 @@ function bind() {
   run({action:'bind', empNo:$('empNo').value.trim(), code:$('code').value.trim()});
 }
 
+function showPos() {
+  $('pos').textContent = '定位中…';
+  navigator.geolocation.getCurrentPosition(p => {
+    const c = p.coords;
+    $('pos').innerHTML = '目前位置：' + c.latitude.toFixed(6) + ', ' + c.longitude.toFixed(6)
+      + '<br>定位精度：約 ' + Math.round(c.accuracy) + ' 公尺'
+      + (c.accuracy > 100 ? '（精度不足，請到戶外或窗邊）' : '')
+      + '<br><a href="https://www.google.com/maps?q=' + c.latitude + ',' + c.longitude
+      + '" target="_blank" rel="noopener">在地圖上查看</a>'
+      + '　<a href="#" onclick="showPos();return false">重新定位</a>';
+  }, () => {
+    $('pos').textContent = '無法定位，請開啟手機定位並允許 LINE 使用';
+  }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
+}
+
 function punch(type) {
   busy(true);
   $('msg').textContent = '定位中…';
@@ -86,6 +102,7 @@ function punch(type) {
     $('msg').textContent = '打卡中…';
     const r = await run({action:'punch', type, lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy});
     if (r && r.ok) $('msg').textContent = r.ok;
+    showPos();
   }, () => {
     busy(false);
     $('msg').textContent = '無法定位，請開啟手機定位並允許 LINE 使用';
@@ -95,6 +112,7 @@ function punch(type) {
 liff.init({liffId:LIFF_ID}).then(() => {
   if (!liff.isLoggedIn()) return liff.login();
   run({action:'status'});
+  showPos();
 }).catch(e => $('msg').textContent = 'LINE 啟動失敗：' + e.message);
 </script>
 </body>
