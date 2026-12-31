@@ -40,7 +40,31 @@ a{color:#1e78d7;text-decoration:none;font-weight:600}
 #reasonBox .btn-ok{background:linear-gradient(135deg,#5cb98a,#3d9970)}
 #reasonBox .btn-cancel{background:linear-gradient(135deg,#e08a7e,#cf6a5c)}
 #list:empty{display:none}
-  
+
+  /* ===== 1438新增 ===== */
+body{display:flex;flex-direction:column;min-height:100vh;box-sizing:border-box}
+#who{order:1;background:linear-gradient(135deg,#2b7de0,#1b5fb8);color:#dbeafe;padding:16px 12px 0;border-radius:22px 22px 0 0;font-size:17px}
+#time{order:2;margin:0 0 12px;padding:4px 0 18px;background:linear-gradient(135deg,#2b7de0,#1b5fb8);color:#fff;border-radius:0 0 22px 22px;box-shadow:0 8px 20px rgba(30,111,217,.28);letter-spacing:1px}
+#msg{order:3;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px;margin:0 0 12px;color:#047857}
+#msg.err{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+#msg:empty{display:none}
+#bind{order:4;background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px rgba(15,23,42,.07)}
+#main{order:4}
+#pos{order:5;margin-top:14px;font-size:13px!important}
+#map{order:6}
+.leaflet-container{height:170px!important}
+
+.grid{margin-top:0}
+.grid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 0;font-size:21px;letter-spacing:4px}
+.grid button::before{font-size:28px;line-height:1}
+
+#reasonBox{margin-top:12px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(15,23,42,.07)}
+#reasonBox input{border:1px solid #cbd5e1;border-radius:10px}
+#reasonBox .grid button{padding:14px 0;letter-spacing:1px;font-size:18px}
+#list{margin:14px 0 0;box-shadow:0 4px 14px rgba(15,23,42,.07);font-size:15px}
+#list::before{content:"今日紀錄";display:block;font-weight:700;color:#475569;padding:4px 0;border-bottom:1px solid #e2e8f0}
+#list li{border-bottom:1px solid #f1f5f9;padding:4px 0}
+#list li:last-child{border-bottom:0}  
 </style>
 </head>
 <body>
@@ -74,7 +98,8 @@ a{color:#1e78d7;text-decoration:none;font-weight:600}
 const LIFF_ID = '2013460429-1M2f2h32';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxlolnusWDORCc-jdtDE6o-W5lprYJKv2kVaEsSE8tsnO0kK0pJ_W5ASugpJiz-8k_W/exec';
 const $ = id => document.getElementById(id);
-const tick = () => $('time').textContent = new Date().toLocaleTimeString('zh-TW', {hour12:false});
+const tick = () => { const d = new Date(); $('time').innerHTML = d.toLocaleTimeString('zh-TW', {hour12:false}) +
+  '<div style="font-size:15px;font-weight:400;letter-spacing:0">' + d.toLocaleDateString('zh-TW', {month:'long', day:'numeric', weekday:'long'}) + '</div>'; };
 tick();
 setInterval(tick, 500);
 
@@ -107,7 +132,7 @@ function drawMe(c) {
   }
   if (meMarker) { meMarker.setLatLng([c.latitude, c.longitude]); meCircle.setLatLng([c.latitude, c.longitude]).setRadius(c.accuracy); }
   else {
-    meMarker = L.marker([c.latitude, c.longitude]).addTo(map).bindTooltip('你目前的位置');
+    meMarker = L.circleMarker([c.latitude, c.longitude], {radius:8, color:'#fff', weight:3, fillColor:'#d73a1e', fillOpacity:1}).addTo(map).bindTooltip('你目前的位置');
     meCircle = L.circle([c.latitude, c.longitude],
       {radius:c.accuracy, color:'#d73a1e', weight:1, fillOpacity:.15}).addTo(map);
   }
