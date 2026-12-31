@@ -26,6 +26,7 @@ body{background:#f1f5f9;color:#1e293b;padding:12px 14px 24px}
 #who{font-size:17px;font-weight:700;color:#475569}
 #time{font-size:56px;margin:8px 0 4px;padding:14px 0;background:#fff;border-radius:18px;box-shadow:0 4px 14px rgba(15,23,42,.07);font-variant-numeric:tabular-nums}
 #msg{min-height:28px;margin:10px 0;font-size:18px;color:#0f766e}
+#msg.err{color:#d92d20}
 a{color:#1e78d7;text-decoration:none;font-weight:600}
 .leaflet-container{height:200px!important;border-radius:18px;box-shadow:0 4px 14px rgba(15,23,42,.1);margin:8px 0}
 .grid{gap:12px;margin-top:12px}
@@ -44,7 +45,7 @@ a{color:#1e78d7;text-decoration:none;font-weight:600}
 <div id="who">載入中…</div>
 <div id="time"></div>
 <div id="msg"></div>
-<div id="pos" style="font-size:15px;color:#52657a;line-height:1.7"></div>
+<div id="pos" hidden style="font-size:15px;color:#52657a;line-height:1.7"></div>
 <div id="map" hidden></div>
 <div id="bind" hidden>
   <input id="empNo" placeholder="員工編號">
@@ -58,6 +59,13 @@ a{color:#1e78d7;text-decoration:none;font-weight:600}
     <button class="out" onclick="punch('外出')">外出</button>
     <button class="out" onclick="punch('返回')">返回</button>
   </div>
+  <div id="reasonBox" hidden>
+    <input id="reason" placeholder="請輸入外出事由" maxlength="100">
+    <div class="grid" style="margin-top:0">
+      <button onclick="confirmOut()">確認外出</button>
+      <button class="out" onclick="cancelOut()">取消</button>
+    </div>
+  </div>
   <ul id="list"></ul>
 </div>
 <script>
@@ -68,6 +76,7 @@ const tick = () => $('time').textContent = new Date().toLocaleTimeString('zh-TW'
 tick();
 setInterval(tick, 500);
 
+const showMsg = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
 const busy = on => document.querySelectorAll('button').forEach(b => b.disabled = on);
 
 async function api(data) {
@@ -106,10 +115,11 @@ function drawMe(c) {
 
 function render(r) {
   if (r.offices) { offices = r.offices; drawOffices(); }
-  if (r.error) $('msg').textContent = r.error;
+  if (r.error) showMsg(r.error, true); else if (r.ok) showMsg(r.ok);
   if (r.needBind) { $('who').textContent = '首次使用請綁定'; $('bind').hidden = false; }
   if (!r.name) return;
   $('who').textContent = r.name + '（' + r.empNo + '）';
+  if ($('pos').hidden) { $('pos').hidden = false; showPos(); }
   $('bind').hidden = true;
   $('main').hidden = false;
   $('list').replaceChildren(...(r.today || []).map(t => {
@@ -122,12 +132,12 @@ function render(r) {
 async function run(data) {
   busy(true);
   try { const r = await api(data); render(r); return r; }
-  catch (e) { $('msg').textContent = '連線失敗，請先確認是否已打卡再重試'; }
+  catch (e) { showMsg('連線失敗，請先確認是否已打卡再重試', true); }
   finally { busy(false); }
 }
 
 function bind() {
-  $('msg').textContent = '';
+  showMsg('');
   run({action:'bind', empNo:$('empNo').value.trim(), code:$('code').value.trim()});
 }
 
@@ -147,30 +157,40 @@ function showPos() {
   }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
 }
 
+function confirmOut() {
+  const reason = $('reason').value.trim();
+  if (!reason) { showMsg('外出需填寫事由', true); $('reason').focus(); return; }
+  $('reasonBox').hidden = true;
+  doPunch('外出', reason);
+}
+function cancelOut() { $('reasonBox').hidden = true; $('reason').value = ''; showMsg(''); }
 function punch(type) {
-  let reason = '';
   if (type === '外出') {
-    reason = (prompt('請輸入外出事由') || '').trim();
-    if (!reason) { $('msg').textContent = '外出需填寫事由'; return; }
+    $('reasonBox').hidden = false;
+    $('reason').value = '';
+    $('reason').focus();
+    return;
   }
+  doPunch(type, '');
+}
+function doPunch(type, reason) {
   busy(true);
-  $('msg').textContent = '定位中…';
+  showMsg('定位中…');
   navigator.geolocation.getCurrentPosition(async p => {
-    $('msg').textContent = '打卡中…';
+    showMsg('打卡中…');
     const r = await run({action:'punch', type, reason, lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy});
-    if (r && r.ok) $('msg').textContent = r.ok;
+    if (r && r.ok) showMsg(r.ok);
     showPos();
   }, () => {
     busy(false);
-    $('msg').textContent = '無法定位，請開啟手機定位並允許 LINE 使用';
+    showMsg('無法定位，請開啟手機定位並允許 LINE 使用', true);
   }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
 }
 
 liff.init({liffId:LIFF_ID}).then(() => {
   if (!liff.isLoggedIn()) return liff.login();
   run({action:'status'});
-  showPos();
-}).catch(e => $('msg').textContent = 'LINE 啟動失敗：' + e.message);
+}).catch(e => showMsg('LINE 啟動失敗：' + e.message, true));
 </script>
 </body>
 </html>
