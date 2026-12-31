@@ -20,6 +20,24 @@ input{font:inherit;font-size:18px;width:100%;box-sizing:border-box;padding:12px;
 ul{list-style:none;padding:0;text-align:left;line-height:2}
 [hidden]{display:none!important}
 #map{height:300px;border-radius:12px;margin:12px 0;z-index:0}
+/* ===== 外觀美化 ===== */
+:root{color-scheme:light}
+body{background:#f1f5f9;color:#1e293b;padding:12px 14px 24px}
+#who{font-size:17px;font-weight:700;color:#475569}
+#time{font-size:56px;margin:8px 0 4px;padding:14px 0;background:#fff;border-radius:18px;box-shadow:0 4px 14px rgba(15,23,42,.07);font-variant-numeric:tabular-nums}
+#msg{min-height:28px;margin:10px 0;font-size:18px;color:#0f766e}
+a{color:#1e78d7;text-decoration:none;font-weight:600}
+.leaflet-container{height:200px!important;border-radius:18px;box-shadow:0 4px 14px rgba(15,23,42,.1);margin:8px 0}
+.grid{gap:12px;margin-top:12px}
+.grid button{padding:24px 0;border-radius:18px;box-shadow:0 6px 14px rgba(15,23,42,.18);transition:transform .1s}
+.grid button:active{transform:scale(.96)}
+.grid button:nth-child(1){background:linear-gradient(135deg,#34c77b,#15945a)}
+.grid button:nth-child(2){background:linear-gradient(135deg,#4aa3ff,#1e6fd9)}
+.grid button:nth-child(3){background:linear-gradient(135deg,#fbb040,#e8860c)}
+.grid button:nth-child(4){background:linear-gradient(135deg,#8b7cf6,#6352d9)}
+#list{background:#fff;border-radius:14px;padding:6px 14px}
+#list:empty{display:none}
+  
 </style>
 </head>
 <body>
@@ -130,11 +148,16 @@ function showPos() {
 }
 
 function punch(type) {
+  let reason = '';
+  if (type === '外出') {
+    reason = (prompt('請輸入外出事由') || '').trim();
+    if (!reason) { $('msg').textContent = '外出需填寫事由'; return; }
+  }
   busy(true);
   $('msg').textContent = '定位中…';
   navigator.geolocation.getCurrentPosition(async p => {
     $('msg').textContent = '打卡中…';
-    const r = await run({action:'punch', type, lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy});
+    const r = await run({action:'punch', type, reason, lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy});
     if (r && r.ok) $('msg').textContent = r.ok;
     showPos();
   }, () => {
