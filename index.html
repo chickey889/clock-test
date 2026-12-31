@@ -37,6 +37,8 @@ a{color:#1e78d7;text-decoration:none;font-weight:600}
 .grid button:nth-child(3){background:linear-gradient(135deg,#8b7cf6,#6352d9)}
 .grid button:nth-child(4){background:linear-gradient(135deg,#8b7cf6,#6352d9)}
 #list{background:#fff;border-radius:14px;padding:6px 14px}
+#reasonBox .btn-ok{background:linear-gradient(135deg,#5cb98a,#3d9970)}
+#reasonBox .btn-cancel{background:linear-gradient(135deg,#e08a7e,#cf6a5c)}
 #list:empty{display:none}
   
 </style>
@@ -62,8 +64,8 @@ a{color:#1e78d7;text-decoration:none;font-weight:600}
   <div id="reasonBox" hidden>
     <input id="reason" placeholder="請輸入外出事由" maxlength="100">
     <div class="grid" style="margin-top:0">
-      <button onclick="confirmOut()">確認外出</button>
-      <button class="out" onclick="cancelOut()">取消</button>
+      <button class="btn-ok" onclick="confirmOut()">確認外出</button>
+      <button class="btn-cancel" onclick="cancelOut()">取消</button>
     </div>
   </div>
   <ul id="list"></ul>
